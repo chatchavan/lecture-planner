@@ -100,12 +100,15 @@
 
   let menuOpen = () => {};
   let menuSave = () => {};
+  let menuPrint = null;
 
-  // Browsers reserve Cmd+N/W, but Cmd+S / Cmd+O can be intercepted.
+  // Browsers reserve Cmd+N/W, but Cmd+S / Cmd+O / Cmd+P can be intercepted
+  // (Cmd+P goes through app.js: printDoc so pending layout updates flush first).
   window.addEventListener('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
     if (e.key === 's') { e.preventDefault(); menuSave(); }
     else if (e.key === 'o') { e.preventDefault(); menuOpen(); }
+    else if (e.key === 'p' && menuPrint) { e.preventDefault(); menuPrint(); }
   }, true);
 
   window.addEventListener('beforeunload', (e) => {
@@ -127,6 +130,7 @@
     writeClipboardText: (text) => { navigator.clipboard?.writeText(text).catch(() => {}); },
     onMenuOpen: (cb) => { menuOpen = cb; },
     onMenuSave: (cb) => { menuSave = cb; },
+    onMenuPrint: (cb) => { menuPrint = cb; },
     // Desktop-only hooks: never fire in the browser.
     onLoadDoc: () => {},
     onRequestDocJson: () => {},

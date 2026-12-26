@@ -822,7 +822,7 @@ document.getElementById('toolbar').addEventListener('click', (e) => {
     case 'paste-rows': pasteRows(); break;
     case 'undo': undo(); break;
     case 'redo': redo(); break;
-    case 'print': flushPendingUpdates(); window.print(); break;
+    case 'print': printDoc(); break;
     case 'shortcuts': toggleShortcutsOverlay(); break;
     case 'settings': toggleSettingsOverlay(); break;
     case 'new-doc':
@@ -1266,6 +1266,8 @@ async function openJsonViaElectron() {
 if (window.electronAPI) {
   window.electronAPI.onMenuOpen(() => openJsonViaElectron());
   window.electronAPI.onMenuSave(() => quickSaveViaElectron());
+  // File > Print... (Cmd+P); the web shim routes Cmd+P here too.
+  window.electronAPI.onMenuPrint?.(() => printDoc());
   // Edit > Undo/Redo (Cmd+Z / Cmd+Shift+Z). While a text field is focused
   // this is the browser's text undo (as before the menu items were custom);
   // otherwise it undoes/redoes the document history.
@@ -1379,6 +1381,12 @@ function flushQrUpdate() {
 function flushPendingUpdates() {
   flushPageFitUpdate();
   flushQrUpdate();
+}
+
+// Toolbar Print button and Cmd+P (File > Print... / web shim) share this.
+function printDoc() {
+  flushPendingUpdates();
+  window.print();
 }
 
 // ---- Start time / target-or-end fields ----
