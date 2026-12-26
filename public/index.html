@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lecture Planner</title>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="doc-header">
+      <div class="title-row">
+        <input class="title-field course-name" placeholder="Course name" />
+        <span class="title-sep">-</span>
+        <input class="title-field lecture-number" placeholder="Lecture #" />
+        <span class="title-sep">-</span>
+        <input class="title-field topic" placeholder="Topic" />
+        <span class="doc-settings">
+          <label>Start <input type="text" id="start-time-field" size="5" /></label>
+          <label>
+            <select id="target-mode-select">
+              <option value="duration">Target</option>
+              <option value="end">End</option>
+            </select>
+            <input type="number" id="target-duration-field" min="0" /> min
+            <input type="text" id="target-end-field" size="5" />
+          </label>
+        </span>
+      </div>
+      <div class="checklist-columns">
+        <div class="checklist-col" data-slot="before-left"></div>
+        <div class="checklist-col" data-slot="before-right"></div>
+      </div>
+    </header>
+
+    <table class="plan-table" id="plan-table">
+      <thead>
+        <tr>
+          <th class="col-clock">Clock</th>
+          <th class="col-min">Min</th>
+          <th class="col-topic">Topic</th>
+          <th class="col-icap">ICAP</th>
+          <th class="col-actual">Actual</th>
+          <th class="col-notes">Notes</th>
+        </tr>
+      </thead>
+      <tbody id="plan-rows"><!-- rows injected by app.js --></tbody>
+      <tfoot>
+        <tr class="summary-row" id="summary-row">
+          <td class="col-clock" id="summary-clock"></td>
+          <td class="col-min" id="summary-min"></td>
+          <td class="col-topic" id="summary-label">Out of <span id="summary-target"></span> min <span id="summary-remaining"></span></td>
+          <td class="col-icap"></td>
+          <td class="col-actual"></td>
+          <td class="col-notes" id="summary-notes"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <footer class="doc-footer">
+      <div class="checklist-columns">
+        <div class="checklist-col" data-slot="after-left"></div>
+        <div class="checklist-col" data-slot="after-right"></div>
+      </div>
+    </footer>
+
+    <!-- Screen shows a static placeholder; print/PDF shows the real QR (see
+         @media print in styles.css) — kept in sync with the Course/Lecture
+         fields at all times either way, see app.js: updateQrCode(). -->
+    <div class="qr-corner" id="qr-corner" hidden>
+      <div class="qr-placeholder" id="qr-placeholder" title="Encodes Course – Lecture; appears in the printed/exported PDF">QR</div>
+      <div class="qr-code" id="qr-code"></div>
+    </div>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <button data-action="add-row">+ Row</button>
+    <button data-action="add-break">+ Break</button>
+    <button data-action="delete-row" id="delete-row-btn">– Row</button>
+    <span class="toolbar-sep"></span>
+    <button data-action="copy-rows" id="copy-rows-btn" class="icon-btn" title="Copy rows (⌘C)" aria-label="Copy rows">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="6" y="6" width="8" height="8" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 10V4.5a1 1 0 0 1 1-1H10" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+    </button>
+    <button data-action="paste-rows" class="icon-btn" title="Paste rows (⌘V)" aria-label="Paste rows">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3.5" y="3" width="9" height="11" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="6" y="1.4" width="4" height="2.4" rx="0.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 8h5M5.5 10.4h5" stroke="currentColor" stroke-width="1.1"/></svg>
+    </button>
+    <span class="toolbar-sep"></span>
+    <button data-action="undo" class="icon-btn" title="Undo" aria-label="Undo">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4v3.5h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.6 7.4A5 5 0 1 1 5.2 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+    </button>
+    <button data-action="redo" class="icon-btn" title="Redo" aria-label="Redo">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M12 4v3.5H8.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.4 7.4A5 5 0 1 0 10.8 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+    </button>
+    <span class="toolbar-sep toolbar-push"></span>
+    <button data-action="new-doc">New</button>
+    <button data-action="templates">Templates</button>
+    <span class="toolbar-sep"></span>
+    <button data-action="save-json" id="save-json-btn" hidden>Save...</button>
+    <button data-action="open-json" id="open-json-btn" hidden>Open...</button>
+    <span class="toolbar-sep"></span>
+    <button data-action="print">Print</button>
+    <span class="toolbar-sep"></span>
+    <button data-action="settings" id="settings-btn" class="icon-btn" title="Settings" aria-label="Show settings">⚙</button>
+    <button data-action="shortcuts" id="shortcuts-btn" class="icon-btn" title="Keyboard shortcuts" aria-label="Show keyboard shortcuts">?</button>
+    <span id="fit-status" class="fit-status"></span>
+
+    <div class="shortcuts-overlay settings-overlay" id="settings-overlay" hidden>
+      <div>
+        <h4>Font size</h4>
+        <ul class="settings-field-list">
+          <li><span>Chip</span><input type="number" id="chip-font-size-field" min="6" max="24" step="0.5" /></li>
+          <li><span>Table header</span><input type="number" id="table-header-font-size-field" min="6" max="24" step="0.5" /></li>
+          <li><span>Table body</span><input type="number" id="table-body-font-size-field" min="6" max="24" step="0.5" /></li>
+        </ul>
+        <button type="button" id="restore-font-defaults-btn">Restore default</button>
+      </div>
+      <div>
+        <h4>QR code</h4>
+        <select id="qr-visibility-select">
+          <option value="show">Show</option>
+          <option value="hide">Hide</option>
+        </select>
+      </div>
+      <div>
+        <h4>Fit</h4>
+        <select id="fit-mode-select">
+          <option value="single">Fit on one page</option>
+          <option value="multi">Allow multiple pages</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="shortcuts-overlay" id="shortcuts-overlay" hidden>
+      <div>
+        <h4>Rows &amp; selection</h4>
+        <ul>
+          <li><span>Select row / range / toggle</span><kbd>Click / ⇧Click / ⌘Click</kbd></li>
+          <li><span>Move selection</span><kbd>↑ / ↓ (⇧ to extend)</kbd></li>
+          <li><span>Indent / Outdent selection</span><kbd>Tab / ⇧Tab</kbd></li>
+          <li><span>Indent / Outdent selection</span><kbd>⌃⌘→ / ⌃⌘←</kbd></li>
+          <li><span>Nudge selection up / down</span><kbd>⌃⌘↑ / ⌃⌘↓</kbd></li>
+          <li><span>Delete selected rows</span><kbd>⌘⌫</kbd></li>
+          <li><span>Add blank row below</span><kbd>⌘Enter</kbd></li>
+          <li><span>Copy / Paste rows</span><kbd>⌘C / ⌘V</kbd></li>
+          <li><span>Edit selected row's Topic</span><kbd>Esc</kbd></li>
+          <li><span>Esc from any field selects its row; Esc again returns to that field</span><kbd>Esc / Esc</kbd></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Editing Topic / Notes</h4>
+        <ul>
+          <li><span>Jump to same field, next row</span><kbd>⇧Enter</kbd></li>
+          <li><span>Bold / Italic / Underline / Bullet</span><kbd>⌘B / ⌘I / ⌘U / ⌘L</kbd></li>
+          <li><span>Back to row selection</span><kbd>Esc</kbd></li>
+          <li><span>Indent / Outdent this row</span><kbd>⌃⌘→ / ⌃⌘←</kbd></li>
+          <li><span>Add blank row below, same field</span><kbd>⌘Enter</kbd></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Document (desktop app)</h4>
+        <ul>
+          <li><span>New window</span><kbd>⌘N</kbd></li>
+          <li><span>Open...</span><kbd>⌘O</kbd></li>
+          <li><span>Save</span><kbd>⌘S</kbd></li>
+          <li><span>Print...</span><kbd>⌘P</kbd></li>
+          <li><span>Close window</span><kbd>⌘W</kbd></li>
+        </ul>
+      </div>
+      <div class="shortcuts-note">
+        <h4>ICAP</h4>
+        <p>Four modes of students' engagement: Interactive, Constructive, Active, Passive</p>
+        <p>See: <a href="https://doi.org/10.1080/00461520.2014.965823" target="_blank" rel="noopener">Chi &amp; Wylie (2014)</a></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="icap-popover" id="icap-popover"></div>
+  <div class="icap-popover chip-picker" id="chip-picker"></div>
+
+  <div class="modal-overlay" id="template-modal" hidden>
+    <div class="modal">
+      <h3>Templates</h3>
+      <div id="template-list"></div>
+      <div class="save-template-row">
+        <input type="text" id="new-template-name" placeholder="Save current settings as a new template..." />
+        <button id="save-template-btn" type="button">Save current</button>
+      </div>
+      <button id="close-template-modal" type="button" class="modal-close">Close</button>
+    </div>
+  </div>
+
+  <script src="vendor/Sortable.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "lecture-planner",
+  "version": "0.1.0",
+  "description": "Plan the timeline of a lecture into a printable DIN A4 page",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node server.js",
+    "electron": "electron electron/main.js",
+    "build:web": "node scripts/build-web.js",
+    "build:app": "bash scripts/build-app.sh",
+    "dist": "bash scripts/build-app.sh && bash scripts/package-dmg.sh",
+    "postinstall": "node scripts/ensure-electron.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "electron-log": "^5.4.4",
+    "electron-store": "^8.2.0",
+    "express": "^5.2.1",
+    "sortablejs": "^1.15.7"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.0.1",
+    "electron": "^44.5.1"
+  }
+}

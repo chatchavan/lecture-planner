@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 512 512">
+  <!-- Generator: Adobe Illustrator 30.3.0, SVG Export Plug-In . SVG Version: 2.1.3 Build 182)  -->
+  <!--
+    Reviewed against icon.svg unchanged: the background square's margin
+    (24px on a 512 canvas, about 4.7% per side) and corner radius already
+    match typical macOS app icon proportions, and it reads clearly even
+    rasterized down to 16px (checked via sips, the same tool
+    scripts/build-app.sh uses to build the .iconset). No geometry change
+    needed here — unlike file-icon-final.svg, which had no background to
+    carry its content at small sizes and needed scaling up.
+  -->
+  <defs>
+    <style>
+      .st0, .st1, .st2 {
+        fill: #bfdbfe;
+      }
+
+      .st0, .st1, .st2, .st3, .st4, .st5, .st6, .st7, .st8 {
+        isolation: isolate;
+      }
+
+      .st0, .st5, .st7 {
+        opacity: .7;
+      }
+
+      .st1, .st6 {
+        opacity: .55;
+      }
+
+      .st2, .st4 {
+        opacity: .5;
+      }
+
+      .st3 {
+        font-family: SFProDisplay-Bold, 'SF Pro Display';
+        font-size: 46.44px;
+        font-weight: 700;
+        letter-spacing: .07em;
+      }
+
+      .st3, .st9, .st8 {
+        fill: #fff;
+      }
+
+      .st10, .st11 {
+        stroke-width: 1.5px;
+      }
+
+      .st10, .st11, .st12 {
+        fill: none;
+      }
+
+      .st10, .st12 {
+        stroke: #bfdbfe;
+      }
+
+      .st13 {
+        fill: url(#linear-gradient2);
+      }
+
+      .st14 {
+        fill: url(#linear-gradient1);
+      }
+
+      .st15 {
+        fill: url(#linear-gradient);
+      }
+
+      .st16 {
+        fill: #2563eb;
+      }
+
+      .st4 {
+        fill: #60a5fa;
+      }
+
+      .st11 {
+        stroke: #fff;
+        stroke-opacity: .12;
+      }
+
+      .st5, .st6 {
+        fill: #93c5fd;
+      }
+
+      .st7 {
+        fill: #eff6ff;
+      }
+
+      .st17 {
+        fill: #b5c7e7;
+      }
+
+      .st8 {
+        opacity: .9;
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="-40.91" y1="676.53" x2="-39.91" y2="675.53" gradientTransform="translate(19007 313935.88) scale(464 -464)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient1" x1="-40.41" y1="676.53" x2="-40.41" y2="675.53" gradientTransform="translate(19007 313935.88) scale(464 -464)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".14"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient2" x1="-40.24" y1="674.05" x2="-40.24" y2="673.05" gradientTransform="translate(10317 43489.95) scale(250 -64)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <g id="Layer_2">
+    <rect class="st15" x="24" y="24" width="464" height="464" rx="100" ry="100"/>
+    <rect class="st11" x="25" y="25" width="462" height="462" rx="99" ry="99"/>
+    <rect class="st14" x="24" y="24" width="464" height="464" rx="100" ry="100"/>
+  </g>
+  <g id="Layer_1">
+    <path class="st9" d="M321,96.57h-178c-6.63,0-12,5.37-12,12v242h250v-194l-60-60Z"/>
+    <path class="st9" d="M143,96.57c-6.63,0-12,5.37-12,12v294c0,6.63,5.37,12,12,12h226c6.63,0,12-5.37,12-12v-246l-60-60h-178Z"/>
+    <polygon class="st17" points="321 96.57 381 156.57 321 156.57 321 96.57"/>
+    <g>
+      <rect class="st10" x="147" y="174.57" width="220" height="140" rx="6" ry="6"/>
+      <rect class="st16" x="147" y="174.57" width="220" height="28" rx="6" ry="6"/>
+      <rect class="st16" x="147" y="188.57" width="220" height="14"/>
+      <rect class="st7" x="147" y="202.57" width="220" height="28"/>
+      <rect class="st7" x="147" y="258.57" width="220" height="28"/>
+      <line class="st12" x1="147" y1="202.57" x2="367" y2="202.57"/>
+      <line class="st12" x1="147" y1="230.57" x2="367" y2="230.57"/>
+      <line class="st12" x1="147" y1="258.57" x2="367" y2="258.57"/>
+      <line class="st12" x1="147" y1="286.57" x2="367" y2="286.57"/>
+      <line class="st12" x1="219" y1="174.57" x2="219" y2="314.57"/>
+      <line class="st12" x1="299" y1="174.57" x2="299" y2="314.57"/>
+      <rect class="st8" x="155" y="186.57" width="56" height="10" rx="3" ry="3"/>
+      <rect class="st8" x="227" y="186.57" width="64" height="10" rx="3" ry="3"/>
+      <rect class="st8" x="305" y="186.57" width="56" height="10" rx="3" ry="3"/>
+      <g>
+        <rect class="st5" x="155" y="215.57" width="56" height="8" rx="3" ry="3"/>
+        <rect class="st6" x="227" y="215.57" width="58" height="8" rx="3" ry="3"/>
+        <rect class="st4" x="305" y="215.57" width="50" height="8" rx="3" ry="3"/>
+      </g>
+      <g>
+        <rect class="st0" x="155" y="243.57" width="56" height="8" rx="3" ry="3"/>
+        <rect class="st1" x="227" y="243.57" width="58" height="8" rx="3" ry="3"/>
+        <rect class="st2" x="305" y="243.57" width="50" height="8" rx="3" ry="3"/>
+      </g>
+      <g>
+        <rect class="st5" x="155" y="271.57" width="56" height="8" rx="3" ry="3"/>
+        <rect class="st6" x="227" y="271.57" width="58" height="8" rx="3" ry="3"/>
+        <rect class="st4" x="305" y="271.57" width="50" height="8" rx="3" ry="3"/>
+      </g>
+      <g>
+        <rect class="st0" x="155" y="299.57" width="56" height="8" rx="3" ry="3"/>
+        <rect class="st1" x="227" y="299.57" width="58" height="8" rx="3" ry="3"/>
+        <rect class="st2" x="305" y="299.57" width="50" height="8" rx="3" ry="3"/>
+      </g>
+    </g>
+    <rect class="st13" x="131" y="350.57" width="250" height="64" rx="12" ry="12"/>
+    <text class="st3" transform="translate(168.42 396.86)"><tspan x="0" y="0">lecplan</tspan></text>
+  </g>
+</svg>

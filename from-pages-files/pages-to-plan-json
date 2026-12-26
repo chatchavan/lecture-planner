@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// Converts an Apple Pages (.pages) lecture-plan document into a lecture-planner
+// JSON document (the same format `state.js`/`app.js` load and save).
+//
+// Approach: .pages is Apple's iWork zip/Protobuf format with no public spec
+// and no maintained JS parser. Instead of reverse-engineering it, this drives
+// the real Pages.app via AppleScript (see extract-pages-table.applescript,
+// next to this file) to read the document's title text and table cells as
+// Pages' own *formatted display text* — far more robust than decoding the
+// binary format, at the cost of only running on a Mac with Pages installed.
+//
+// Usage: pages-to-plan-json input.pages output.lecplan
+
+const fs = require('fs');
+const path = require('path');
+const { execFileSync, spawn } = require('child_process');
+
+const GS = '\x1d'; // separates the title line from the table block
+const RS = '\x1e'; // separates rows within the table block
+const US = '\x1f'; // separates cells within a row
+
+const OPEN_TIMEOUT_MS = 30000;
+const CURRENT_FORMAT_VERSION = 1;
+
+function fail(message) {
+  process.stderr.write(`pages-to-plan-json: ${message}\n`);
+  process.exit(1);
+}
+
+function warn(message) {
+  process.stderr.write(`pages-to-plan-json: warning: ${message}\n`);
+}
+
+// Pages returns the AppleScript `missing value` constant for empty cells;
+// once concatenated into our delimited text format that comes through as
+// the literal string "missing value" rather than an empty string.
+function cellText(raw) {
+  const t = (raw || '').trim();
+  return t === 'missing value' ? '' : t;
+}
+
+function toHTML(rawCellText) {
+  return cellText(rawCellText).replace(/\r\n|\r|\n/g, '<br>');
+}
+
+// "10m" / "2m" / "" -> 10 / 2 / null. Formatted duration text is always in
+// minutes in the source documents (even values over an hour, e.g. "106m"),
+// so a single numeric-prefix match is sufficient.
+function parseDurationMin(formatted) {
+  const t = cellText(formatted);
+  if (!t) return null;
+  const m = /(\d+(?:\.\d+)?)/.exec(t);
+  return m ? Math.round(parseFloat(m[1])) : null;
+}
+
+// "P" / "I/C" / "off" / "" -> ['P'] / ['I','C'] / ['off'] / []
+function parseIcap(formatted) {
+  const t = cellText(formatted);
+  if (!t) return [];
+  if (t.toLowerCase() === 'off') return ['off'];
+  return t.split('/').map((s) => s.trim().toUpperCase()).filter(Boolean);
+}
+
+// "FHCC HS26 - Lecture 01 - Seeking research knowledge" ->
+//   { courseName: 'FHCC HS26', lectureNumber: '01', topic: 'Seeking research knowledge' }
+// Falls back to putting the whole line in `topic` (with a warning) if the
+// line doesn't match this "<course> - Lecture <n> - <topic>" pattern.
+function parseTitleLine(line) {
+  // The separator between the lecture number and the topic is usually
+  // " - " but is sometimes just a space (e.g. "Lecture 01.2 Research
+  // contributions") — [\s-]+ accepts either.
+  const m = /^(.+?)\s*-\s*Lecture\s+(\S+?)[\s-]+(.+)$/i.exec((line || '').trim());
+  if (!m) {
+    warn(`title line did not match "<course> - Lecture <n> - <topic>": "${line}"`);
+    return { courseName: '', lectureNumber: '', topic: (line || '').trim() };
+  }
+  return { courseName: m[1].trim(), lectureNumber: m[2].trim(), topic: m[3].trim() };
+}
+
+// Two AppleScript quirks found by direct trial (both undocumented, neither
+// raises a catchable error — they just hang):
+//  1. `open` sent as an Apple Event *to Pages* (`tell application "Pages" to
+//     open POSIX file ...`) can block indefinitely and unpredictably on some
+//     documents, even with Pages already running and the display awake.
+//     Launching the same file via the OS's own `open -a Pages <path>` (what
+//     double-clicking the file in Finder does) was reliable in every trial,
+//     so that's what actually opens the file; a short poll then waits for
+//     the resulting document to show up before an extraction script (which
+//     never itself calls `open`) reads it.
+//  2. Sending Pages *any* Apple Event while the display is asleep can block
+//     indefinitely (creating/updating a window apparently needs an active
+//     display) — caffeinate -d -u holds the display awake for the duration.
+function withDisplayAwake(seconds, fn) {
+  const caffeinate = spawn('caffeinate', ['-d', '-u', '-t', String(seconds)], { stdio: 'ignore' });
+  // Give the display a moment to actually wake before talking to Pages —
+  // caffeinate's wake isn't instantaneous, and racing it can still hang.
+  execFileSync('sleep', ['2']);
+  try {
+    return fn();
+  } finally {
+    caffeinate.kill();
+  }
+}
+
+function osascriptWithTimeout(scriptPath, args, timeoutMs) {
+  return execFileSync('osascript', [scriptPath, ...args], {
+    timeout: timeoutMs,
+    killSignal: 'SIGKILL',
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  }).trim();
+}
+
+function waitForDocOpen(basename, checkScriptPath, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (osascriptWithTimeout(checkScriptPath, [basename], 10000) === 'yes') return;
+    if (Date.now() > deadline) {
+      throw new Error(`Pages never opened "${basename}" within ${Math.round(timeoutMs / 1000)}s.`);
+    }
+    execFileSync('sleep', ['1']);
+  }
+}
+
+function runExtraction(inputPath) {
+  const basename = path.basename(inputPath);
+  const checkScriptPath = path.join(__dirname, 'is-doc-open.applescript');
+  const extractScriptPath = path.join(__dirname, 'extract-pages-table.applescript');
+
+  let stdout;
+  try {
+    stdout = withDisplayAwake(Math.ceil((2 * OPEN_TIMEOUT_MS) / 1000) + 10, () => {
+      execFileSync('open', ['-a', 'Pages', inputPath]);
+      waitForDocOpen(basename, checkScriptPath, OPEN_TIMEOUT_MS);
+      return osascriptWithTimeout(extractScriptPath, [basename], OPEN_TIMEOUT_MS);
+    });
+  } catch (e) {
+    if (e.signal || e.killed) {
+      throw new Error(
+        `Pages did not respond in time while reading "${inputPath}" `
+        + '(it may be showing a dialog, or already have this file open — check Pages manually; '
+        + 'the document may still be open there and need closing by hand).',
+      );
+    }
+    throw new Error(`Pages/AppleScript failed on "${inputPath}": ${e.stderr || e.message}`);
+  }
+  const gsIdx = stdout.indexOf(GS);
+  if (gsIdx < 0) throw new Error(`Unexpected extraction output for "${inputPath}" (no title/table separator found).`);
+  const firstLine = stdout.slice(0, gsIdx);
+  const tableBlob = stdout.slice(gsIdx + 1);
+  const rows = tableBlob.length === 0 ? [] : tableBlob.split(RS).map((r) => r.split(US));
+  return { firstLine, rows };
+}
+
+function buildHeaderMap(headerRow) {
+  const map = {};
+  headerRow.forEach((cell, i) => {
+    const key = cellText(cell).toLowerCase();
+    if (key) map[key] = i;
+  });
+  for (const required of ['clock', 'min', 'topic', 'notes']) {
+    if (!(required in map)) {
+      throw new Error(`Table header is missing a "${required}" column (found: ${headerRow.map(cellText).join(', ')}).`);
+    }
+  }
+  return map;
+}
+
+function transformRow(cells, col) {
+  const rawTopic = cellText(cells[col.topic]);
+  const isBreak = /break/i.test(rawTopic);
+
+  let topicForHtml = rawTopic;
+  let indent = 0;
+  const bulletMatch = /^•\s*/.exec(topicForHtml);
+  if (bulletMatch) {
+    topicForHtml = topicForHtml.slice(bulletMatch[0].length);
+    indent = 1;
+  }
+
+  return {
+    id: null, // filled in by the caller once every row's final id is known
+    type: isBreak ? 'break' : 'normal',
+    indent,
+    duration: parseDurationMin(cells[col.min]),
+    topicHTML: topicForHtml.replace(/\r\n|\r|\n/g, '<br>'),
+    icap: col.icap != null ? parseIcap(cells[col.icap]) : [],
+    actual: '',
+    notesHTML: toHTML(cells[col.notes]),
+    clock: '',
+  };
+}
+
+function transform(firstLine, tableRows) {
+  if (tableRows.length < 3) {
+    throw new Error(`Table only has ${tableRows.length} row(s); expected a header, at least one data row, and a footer row.`);
+  }
+  const col = buildHeaderMap(tableRows[0]);
+  const dataRows = tableRows.slice(1, tableRows.length - 1);
+  const footerRow = tableRows[tableRows.length - 1];
+
+  const startTime = cellText(dataRows[0][col.clock]) || '00:00';
+  if (!/^\d{1,2}:\d{2}$/.test(startTime)) {
+    warn(`start time "${startTime}" (from the first data row's Clock cell) doesn't look like HH:MM.`);
+  }
+
+  const footerTopic = cellText(footerRow[col.topic]);
+  const durMatch = /out of\s+(\d+)\s*min/i.exec(footerTopic);
+  let targetDurationMin = 0;
+  if (durMatch) {
+    targetDurationMin = parseInt(durMatch[1], 10);
+  } else {
+    warn(`last row's Topic cell ("${footerTopic}") didn't match "Out of N min"; defaulting target duration to 0.`);
+  }
+
+  const rows = dataRows.map((cells, i) => ({ ...transformRow(cells, col), id: `r${i + 1}` }));
+
+  return {
+    formatVersion: CURRENT_FORMAT_VERSION,
+    title: parseTitleLine(firstLine),
+    startTime,
+    targetMode: 'duration',
+    targetDurationMin,
+    targetEndTime: '',
+    templateId: null,
+    rows,
+    checklists: {
+      'before-left': [],
+      'before-right': [],
+      'after-left': [],
+      'after-right': [],
+    },
+  };
+}
+
+function main() {
+  const [, , inputArg, outputArg] = process.argv;
+  if (!inputArg || !outputArg) {
+    fail('usage: pages-to-plan-json input.pages output.lecplan');
+  }
+  const inputPath = path.resolve(process.cwd(), inputArg);
+  const outputPath = path.resolve(process.cwd(), outputArg);
+  if (!fs.existsSync(inputPath)) fail(`no such file: ${inputPath}`);
+
+  const { firstLine, rows: tableRows } = runExtraction(inputPath);
+  const doc = transform(firstLine, tableRows);
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, JSON.stringify(doc, null, 2));
+  process.stdout.write(`wrote ${outputPath} (${doc.rows.length} rows)\n`);
+}
+
+try {
+  main();
+} catch (e) {
+  fail(e.message);
+}

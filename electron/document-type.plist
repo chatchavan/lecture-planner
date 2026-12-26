@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into the packaged app's Info.plist via electron-packager's
+  extend-info flag (see scripts/build-app.sh). Registers the .lecplan
+  document type so Finder can double-click-open a lecture plan in this app.
+
+  - LSHandlerRank "Owner": this app defines the format, so it's the
+    definitive handler — not just one of several apps that can open it.
+  - UTTypeConformsTo "public.json": a .lecplan file is still plain JSON
+    under the hood (same format state.js reads/writes as .json); this keeps
+    it recognizable to Quick Look/text editors/`file` as JSON, rather than
+    opaque custom data.
+  - CFBundleTypeIconFile points at file-icon.icns, built by
+    scripts/build-app.sh from Resources/file-icon-final.svg and copied into
+    Contents/Resources by hand (electron-packager's own icon flag only
+    covers the app's own CFBundleIconFile, not a document type's icon) —
+    must land there before the app is code-signed, or the added file
+    invalidates the signature.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Lecture Plan</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.lectureplanner.lecplan</string>
+			</array>
+			<key>CFBundleTypeIconFile</key>
+			<string>file-icon.icns</string>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.lectureplanner.lecplan</string>
+			<key>UTTypeDescription</key>
+			<string>Lecture Plan</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>lecplan</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

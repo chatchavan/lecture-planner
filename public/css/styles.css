@@ -1,0 +1,665 @@
+:root {
+  --ink: #1a1a1a;
+  --muted: #6b6b6b;
+  --border: #cfcfcf;
+  --border-strong: #8a8a8a;
+  --break-bg: #ececec;
+  --overrun: #c0392b;
+  --accent: #2d6cdf;
+  --accent-bg: #eaf1ff;
+  --chip-bg: #f2f2f2;
+  --chip-border: #d5d5d5;
+  --selected-bg: #fff6d8;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #e7e7ea;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.page {
+  --checklist-scale: 1;
+  --table-scale: 1;
+  /* User-adjustable base sizes (cogwheel overlay) — multiplied by the
+     auto-shrink scales above rather than replacing them, so the two
+     features compose instead of one clobbering the other (pagefit.js
+     resets --checklist-scale/--table-scale on every recompute, but never
+     touches these). */
+  --chip-font-size: 11.5px;
+  --table-header-font-size: 11.5px;
+  --table-body-font-size: 12.5px;
+  position: relative; /* anchors .qr-corner to the physical page box */
+  width: 210mm;
+  min-height: 297mm;
+  margin: 24px auto 120px;
+  background: #fff;
+  padding: 14mm 12mm;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.08);
+}
+
+/* ---------- Header ---------- */
+.title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.title-field {
+  border: none;
+  border-bottom: 1px solid transparent;
+  font-weight: 600;
+  padding: 2px 3px;
+  background: transparent;
+  /* Width tracks the actual text (falls back to a normal fixed-width input
+     wherever unsupported — a harmless, non-broken degradation). */
+  field-sizing: content;
+  min-width: 3ch;
+}
+.title-field.course-name { color: var(--accent); font-size: 15px; }
+.title-field.lecture-number { font-size: 14px; font-weight: 500; }
+.title-field.topic { font-size: 14px; font-weight: 400; }
+.title-field:hover, .title-field:focus { border-bottom-color: var(--border); outline: none; background: var(--accent-bg); }
+.title-sep { color: var(--muted); }
+
+.doc-settings {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+  align-items: center;
+}
+.doc-settings label { display: flex; align-items: center; gap: 4px; }
+.doc-settings input, .doc-settings select {
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 11px;
+}
+.doc-settings #target-duration-field { width: 3.5em; }
+.doc-settings #target-end-field { width: 4.5em; }
+
+.checklist-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 24px;
+  margin-bottom: 10px;
+}
+.checklist-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 20px;
+  border: 1px dashed transparent;
+  border-radius: 4px;
+  padding: 2px;
+}
+.checklist-col.drag-over { border-color: var(--accent); background: var(--accent-bg); }
+
+.chip-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6px * var(--checklist-scale)) calc(14px * var(--checklist-scale));
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--chip-border);
+  background: var(--chip-bg);
+  border-radius: 12px;
+  padding: calc(1px * var(--checklist-scale)) calc(8px * var(--checklist-scale)) calc(1px * var(--checklist-scale)) calc(6px * var(--checklist-scale));
+  font-size: calc(var(--chip-font-size) * var(--checklist-scale));
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+.chip .chip-handle {
+  cursor: grab;
+  color: var(--muted);
+  opacity: 0.6;
+  font-size: 11px;
+  user-select: none;
+}
+.chip .chip-handle:active { cursor: grabbing; }
+.chip .chip-text {
+  outline: none;
+  min-width: 10px;
+  min-height: 1em;
+}
+.chip .chip-text:focus { box-shadow: inset 0 0 0 1px var(--accent); border-radius: 3px; }
+.chip .chip-remove {
+  border: none; background: none; color: var(--muted); cursor: pointer;
+  font-size: 12px; line-height: 1; padding: 0 0 0 2px;
+}
+.chip .chip-remove:hover { color: var(--overrun); }
+
+/* Divider ("------") and spacer ("(blank line)") chips force a wrap to their
+   own full-width line within the checklist's flex-wrap flow. */
+.chip.chip-divider, .chip.chip-spacer {
+  flex-basis: 100%;
+  border: none;
+  background: none;
+  padding: 2px 0;
+}
+.chip-divider .chip-divider-line {
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.chip.chip-spacer {
+  height: calc(1.2em * var(--checklist-scale));
+  border: 1px dashed transparent;
+}
+.chip.chip-spacer:hover { border-color: var(--border); }
+
+/* "(flexible space)" — unlike the divider/spacer above, this does NOT force
+   its own line: it grows to fill whatever room is left on whatever wrapped
+   line it lands on (flex-grow, zero basis), pushing later chips on that
+   line to the far edge — several on one line split the remainder evenly,
+   same as macOS Finder's toolbar flexible space. */
+.chip.chip-flexspace {
+  flex: 1 1 0;
+  min-width: 20px;
+  height: calc(1.2em * var(--checklist-scale));
+  border: 1px dashed transparent;
+}
+.chip.chip-flexspace:hover { border-color: var(--border); }
+
+/* ---------- Table ---------- */
+.plan-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.plan-table col, .plan-table th, .plan-table td { }
+
+.plan-table th {
+  text-align: left;
+  font-size: calc(var(--table-header-font-size) * var(--table-scale));
+  color: var(--muted);
+  border-bottom: 2px solid var(--border-strong);
+  /* Vertical padding is in em (of this cell's own font size) so row height
+     follows the table font-size setting; 0.35em = 4px at the 11.5px default. */
+  padding: 0.35em 6px;
+}
+.plan-table td {
+  border-bottom: 1px dotted var(--border);
+  /* em, not px: row height scales with the table font size (0.32em = 4px at
+     the 12.5px default, so default-size documents look as they always did). */
+  padding: 0.32em 6px;
+  vertical-align: top;
+  font-size: calc(var(--table-body-font-size) * var(--table-scale));
+}
+
+.col-clock { width: 11%; position: relative; }
+.col-min { width: 8%; }
+.col-topic { width: 33%; }
+.col-icap { width: 9%; }
+.col-actual { width: 10%; }
+.col-notes { width: 29%; }
+
+.plan-table tr.row.selected td { background: var(--selected-bg); }
+.plan-table tr.row.break-row td { background: var(--break-bg); font-weight: 500; }
+.plan-table tr.row.break-row.selected td { background: var(--selected-bg); }
+.plan-table tr.row.dragging { opacity: 0.4; }
+
+/* The row holding the text cursor gets the same highlight as a selected
+   row, purely via CSS (no selection state involved — focusing a field has
+   never selected its row, and Esc / Cmd+Backspace etc. rely on that). */
+@media screen {
+  .plan-table tr.row:focus-within td,
+  .plan-table tr.row.break-row:focus-within td { background: var(--selected-bg); }
+}
+
+.row-clock { font-variant-numeric: tabular-nums; padding-top: 0.4em; }
+.row-clock.computed { color: var(--ink); }
+
+.duration-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: calc(var(--table-body-font-size) * var(--table-scale));
+  padding: 0.16em;
+}
+.duration-input:focus { outline: 1px solid var(--accent); border-radius: 3px; }
+
+/* No stepper arrows on number fields (target-duration, font sizes). */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] { -moz-appearance: textfield; }
+
+.editable-cell {
+  min-height: 1.44em; /* 18px at the 12.5px default; scales with font size */
+  outline: none;
+  white-space: pre-wrap;
+  line-height: 1.35;
+}
+.editable-cell:focus { box-shadow: inset 0 0 0 1px var(--accent); border-radius: 3px; }
+.editable-cell ul { margin: 0.16em 0 0.16em 16px; padding: 0; }
+
+.icap-cell { cursor: pointer; text-align: center; position: relative; }
+.icap-cell .icap-value { font-weight: 600; }
+.icap-cell .icap-value.off { color: var(--muted); font-weight: 400; font-style: italic; }
+
+/* True overlay, not a table column/cell: anchored to the (position:relative)
+   Clock cell, extending left into the page's own padding — outside the
+   table's rendered edge entirely. Hiding it for print (see @media print)
+   therefore changes nothing about the table's column widths, unlike a real
+   column would. */
+.row-handle {
+  position: absolute;
+  left: -20px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: grab;
+  color: var(--muted);
+  font-size: 14px;
+  user-select: none;
+}
+.row-handle:active { cursor: grabbing; }
+
+/* Anchored to .page (position:relative, see above), not to doc-footer —
+   an overlay like .row-handle, so it never affects the checklist columns'
+   own flow (may sit on top of after-left's chips; see @media print for
+   why this can't be position:absolute there too). */
+.qr-corner {
+  position: absolute;
+  left: 10mm;
+  bottom: 10mm;
+  width: 20mm;
+  height: 20mm;
+}
+.qr-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
+/* The real QR (rendered by vendor/qrcode.js as an SVG) only needs to exist
+   in print/PDF output — see @media print, which swaps it for the
+   on-screen placeholder above. */
+.qr-code { display: none; width: 100%; height: 100%; }
+
+.indent-1 .row-topic-wrap { margin-left: 16px; }
+.indent-2 .row-topic-wrap { margin-left: 32px; }
+tr.row[data-indent="1"] td.col-topic,
+tr.row[data-indent="2"] td.col-topic { position: relative; }
+tr.row[data-indent="1"] td.col-topic::before,
+tr.row[data-indent="2"] td.col-topic::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--border);
+}
+tr.row[data-indent="1"] .editable-cell.topic { margin-left: 16px; }
+tr.row[data-indent="2"] .editable-cell.topic { margin-left: 32px; }
+tr.row[data-indent="1"] { background: linear-gradient(to right, #fafafa 0, #fafafa 100%); }
+tr.row[data-indent="2"] { background: #f5f5f6; }
+
+.summary-row td {
+  border-top: 2px solid var(--border-strong);
+  border-bottom: none;
+  font-weight: 600;
+  padding-top: 0.48em;
+}
+.summary-row.overrun #summary-remaining,
+.summary-row.overrun #summary-clock {
+  color: var(--overrun);
+}
+
+/* ---------- ICAP popover ---------- */
+.icap-popover {
+  position: absolute;
+  display: none;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+  padding: 6px;
+  gap: 4px;
+  z-index: 50;
+  flex-wrap: wrap;
+  width: 132px;
+}
+.icap-popover.visible { display: flex; }
+.icap-popover button {
+  border: 1px solid var(--chip-border);
+  background: var(--chip-bg);
+  border-radius: 4px;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.icap-popover button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.icap-popover button.off-btn { width: 100%; font-weight: 400; }
+
+/* Chip picker reuses .icap-popover for positioning/shadow, but needs a stacked (not wrapped-row) layout */
+.chip-picker.visible { display: flex; }
+.chip-picker { flex-direction: column; align-items: stretch; }
+.chip-picker button {
+  width: auto;
+  height: auto;
+  text-align: left;
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* ---------- Toolbar (app chrome, not printed) ---------- */
+.toolbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 14px;
+  background: #1f2023;
+  box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
+  z-index: 100;
+}
+.toolbar button {
+  background: #35363a;
+  color: #fff;
+  border: 1px solid #46474b;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.toolbar button:hover { background: #46474b; }
+.toolbar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.toolbar button:disabled:hover { background: #35363a; }
+.toolbar button.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  padding: 6px;
+  font-size: 13px;
+  line-height: 1;
+}
+.toolbar button.icon-btn svg { display: block; pointer-events: none; }
+.toolbar-sep { flex: 0 0 1px; width: 1px; height: 20px; background: #46474b; }
+/* Pushes itself and every following toolbar child flush against the
+   toolbar's right edge, leaving the row-editing buttons left-aligned. */
+.toolbar-sep.toolbar-push { margin-left: auto; }
+
+/* Extends upward from the toolbar it's nested in (position:fixed on the
+   parent gives bottom:100% something to anchor to), so it always sits
+   flush above the toolbar regardless of the toolbar's own height. */
+.shortcuts-overlay {
+  position: absolute;
+  bottom: 100%;
+  right: 14px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #1f2023;
+  border: 1px solid #46474b;
+  border-radius: 8px;
+  padding: 14px 18px;
+  box-shadow: 0 -4px 16px rgba(0,0,0,0.3);
+  color: #fff;
+  font-size: 12px;
+  max-width: 380px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.shortcuts-overlay[hidden] { display: none; }
+.shortcuts-overlay h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9a9a9a;
+}
+.shortcuts-overlay ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shortcuts-overlay li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.shortcuts-note p { margin: 0 0 4px; max-width: 320px; font-size: 12px; line-height: 1.4; }
+.shortcuts-note a { color: #8ab4f8; }
+.shortcuts-overlay kbd {
+  background: #35363a;
+  border: 1px solid #46474b;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Reuses .shortcuts-overlay's look (same floating-panel pattern, toggled
+   the same way by its own toolbar button) but anchors further left so it
+   doesn't sit directly on top of the shortcuts panel if both are open. */
+.settings-overlay { right: 54px; }
+.settings-field-list input, .settings-overlay select {
+  background: #35363a;
+  color: #fff;
+  border: 1px solid #46474b;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 11px;
+  width: 60px;
+}
+.settings-overlay select { width: auto; }
+#restore-font-defaults-btn {
+  margin-top: 8px;
+  background: #35363a;
+  color: #fff;
+  border: 1px solid #46474b;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+#restore-font-defaults-btn:hover { background: #46474b; }
+
+.fit-status { font-size: 11px; color: #9a9a9a; }
+.fit-status.ok { color: #6fbf73; }
+.fit-status.shrunk { color: #e0b94f; }
+.fit-status.overflow { color: #e2665c; }
+
+/* ---------- Template modal ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+.modal-overlay[hidden] { display: none; }
+.modal {
+  background: #fff;
+  border-radius: 8px;
+  padding: 18px;
+  width: 420px;
+  max-width: 90vw;
+  max-height: 80vh;
+  overflow: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.modal h3 { margin: 0 0 10px; }
+.template-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #eee;
+}
+.template-row .template-handle {
+  cursor: grab;
+  color: var(--muted);
+  opacity: 0.6;
+  font-size: 13px;
+  user-select: none;
+}
+.template-row .template-handle:active { cursor: grabbing; }
+.template-row .template-info { flex: 1; }
+.template-row .template-name { font-weight: 600; font-size: 13px; }
+.template-row .template-meta { font-size: 11px; color: var(--muted); }
+.template-row button {
+  border: 1px solid var(--chip-border);
+  background: var(--chip-bg);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.template-row button.delete-btn.confirming {
+  background: #d93025;
+  border-color: #d93025;
+  color: #fff;
+}
+.save-template-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.save-template-row input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+.save-template-row button, .modal-close {
+  border: 1px solid var(--chip-border);
+  background: var(--chip-bg);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.modal-close { margin-top: 14px; width: 100%; }
+
+@media print {
+  body { background: #fff; }
+  .page { box-shadow: none; margin: 0; width: auto; min-height: 0; }
+  .toolbar, .icap-popover, .modal-overlay, .shortcuts-overlay { display: none !important; }
+
+  /* Printed checklist chips: plain checkbox + text, no pill outline or controls */
+  .chip {
+    border: none;
+    background: none;
+    border-radius: 0;
+    padding: 0;
+  }
+  .chip-remove, .add-chip-btn, .chip-handle { display: none !important; }
+  .chip.chip-spacer { border-color: transparent; }
+
+  /* The drag handle is an overlay, not a table column — hiding it changes
+     nothing about column widths (see the .row-handle comment above). */
+  .row-handle { display: none !important; }
+
+  /* Start/Target-or-End controls are editing chrome, not part of the plan. */
+  .doc-settings { display: none !important; }
+
+  /* Screen shows a static placeholder for the QR corner; print/PDF shows
+     the real, always-up-to-date QR code instead (see app.js: updateQrCode
+     — the SVG is kept current in the DOM at all times, just hidden on
+     screen). */
+  .qr-placeholder { display: none !important; }
+  .qr-code { display: block !important; }
+
+  /* .page's own min-height is reset to 0 for print (above) —
+     window.print()/printToPDF paginate off the *physical* page box, not
+     .page's, and .page shrinks to fit its content whenever that content
+     doesn't fill a full A4 sheet (as in a mostly-empty plan). A
+     position:absolute .qr-corner would then anchor to .page's own
+     (shorter) bottom edge — i.e. drift up to wherever the content
+     happens to end, not the physical page corner. position:fixed
+     anchors to the actual printed page box instead, regardless of how
+     tall .page's content is — the standard trick for print headers/
+     footers. Screen keeps position:absolute (see .qr-corner above):
+     .page always has its full 297mm min-height there, so anchoring to
+     it is already correct, and position:fixed on screen would instead
+     stick the placeholder to the *browser window*, not the scrolling
+     page. */
+  .qr-corner { position: fixed; }
+
+  /* Applies whenever the document actually spans more than one physical
+     printed page — app.js's updatePageFit() toggles .multi-page-fit on
+     .page both for the deliberate "Allow multiple pages" setting AND for
+     "Fit on one page" mode genuinely exhausting its shrink floor (a real,
+     if rare, overflow — see pagefit.js). position:fixed would repeat the
+     QR on every page, which is only what we want for the genuinely-one-
+     page case above, so this switches back to position:absolute.
+     `.page`'s own explicit height is also padded out to a whole multiple
+     of a full page height in this mode (below) specifically so that the
+     plain `bottom: 10mm` from the base .qr-corner rule above resolves
+     against the true last physical page's bottom edge, not wherever the
+     content itself happens to end (a shorter, content-only height —
+     confirmed the difference matters with an actual Page.printToPDF
+     render: anchoring against the unpadded content height landed the QR
+     well above the real page bottom). Higher specificity than the plain
+     .qr-corner rule above, so this wins regardless of source order. */
+  .page.multi-page-fit .qr-corner { position: absolute; }
+
+  /* The padding this depends on — see the .qr-corner rule above and
+     app.js's updatePagePadding() for why. `--page-padded-height-px` is a
+     whole multiple of A4's height (297mm), always >= .page's natural
+     content height, so this only ever adds blank space at the very end;
+     it never clips or compresses real content. Print-only: the CSS
+     variable is set unconditionally, but only referenced here, under
+     @media print, so on-screen layout (where .page already has its own,
+     different sizing story — see .page's own min-height rule) is
+     unaffected. */
+  .page.multi-page-fit { height: var(--page-padded-height-px); }
+
+  /* Repeat the table's own header row on every printed/PDF page once
+     content spans more than one sheet (multi-page mode only — single-page
+     mode never overflows past one sheet, so this never triggers there).
+     table-header-group is already the default UA display for <thead>;
+     stated explicitly so it can't be silently lost to some future rule. */
+  .plan-table thead { display: table-header-group; }
+
+  /* The opposite of the thead rule above: <tfoot>'s own UA default is ALSO
+     table-footer-group, which real multi-page printToPDF output confirmed
+     repeats it on every page exactly like a header — wrong for this one,
+     since it's the document's single grand-total summary, not a per-page
+     footer. table-row-group is the same non-repeating behavior as <tbody>,
+     so it prints exactly once, on the actual last page where it falls. */
+  .plan-table tfoot { display: table-row-group; }
+
+  /* Never split one row's own content across a page break — a row that
+     doesn't fit in the remaining space on a page moves to the next one
+     whole, rather than being cut mid-cell. */
+  .plan-table tr.row { break-inside: avoid; page-break-inside: avoid; }
+}

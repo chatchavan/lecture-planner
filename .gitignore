@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+dist/
+build/
+*.log
+
+# Not part of this project — reference material only, do not touch
+/grocery-populator/
+/examples/
+
+# Personal source lecture plans and generated output — not repo content
+/from-pages-files/input/
+/from-pages-files/output/
